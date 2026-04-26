@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Particle Reconstructor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box
+        }
+
+        body {
+            background: #050508;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            color: #fff;
+            -webkit-font-smoothing: antialiased
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            z-index: 0
+        }
+
+        #hidden-canvas {
+            display: none
+        }
+
+        /* ── Upload Panel ── */
+        #upload-panel {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 20;
+            transition: opacity .6s, visibility .6s;
+        }
+
+        #upload-panel.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none
+        }
+
+        #upload-panel h1 {
+            font-size: 3rem;
+            font-weight: 300;
+            letter-spacing: -.02em;
+            background: linear-gradient(130deg, #fff 30%, rgba(255, 255, 255, .45));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: .5rem;
+        }
+
+        #upload-panel p {
+            color: rgba(255, 255, 255, .4);
+            font-size: .95rem;
+            font-weight: 300;
+            margin-bottom: 2.5rem
+        }
+
+        /* ── Apple-style pill button ── */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: .5rem;
+            padding: .75rem 1.6rem;
+            border-radius: 980px;
+            font-family: 'Inter', sans-serif;
+            font-size: .875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all .2s ease;
+            border: none;
+            letter-spacing: -.01em;
+        }
+
+        .btn-primary {
+            background: rgba(255, 255, 255, .92);
+            color: #000
+        }
+
+        .btn-primary:hover {
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(255, 255, 255, .15)
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, .08);
+            color: rgba(255, 255, 255, .85);
+            border: 1px solid rgba(255, 255, 255, .12);
+            backdrop-filter: blur(12px);
+        }
+
+        .btn-ghost:hover {
+            background: rgba(255, 255, 255, .14);
+            border-color: rgba(255, 255, 255, .22)
+        }
+
+        .btn-danger {
+            background: rgba(255, 60, 60, .15);
+            color: #ff6b6b;
+            border: 1px solid rgba(255, 60, 60, .25);
+            backdrop-filter: blur(12px)
+        }
+
+        .btn-danger:hover {
+            background: rgba(255, 60, 60, .25)
+        }
+
+        .btn-rec {
+            background: rgba(255, 60, 60, .9);
+            color: #fff
+        }
+
+        .btn-rec:hover {
+            background: #ff3c3c
+        }
+
+        /* ── Bottom bar ── */
+        #bottom-bar {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: .6rem;
+            align-items: center;
+            z-index: 20;
+            background: rgba(20, 20, 25, .7);
+            border: 1px solid rgba(255, 255, 255, .1);
+            border-radius: 980px;
+            padding: .4rem .5rem;
+            backdrop-filter: blur(24px) saturate(160%);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity .5s, visibility .5s;
+        }
+
+        #bottom-bar.visible {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: all
+        }
+
+        #bottom-bar .btn {
+            padding: .6rem 1.2rem;
+            font-size: .8rem
+        }
+
+        #rec-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ff3c3c;
+            display: inline-block;
+            animation: pulse 1s ease infinite;
+            margin-right: -2px
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: .3
+            }
+        }
+
+        /* ── Right sidebar panel ── */
+        #sidebar {
+            position: fixed;
+            top: 50%;
+            right: 1.5rem;
+            transform: translateY(-50%);
+            width: 260px;
+            z-index: 20;
+            background: rgba(14, 14, 18, .75);
+            border: 1px solid rgba(255, 255, 255, .1);
+            border-radius: 20px;
+            padding: 1.2rem;
+            backdrop-filter: blur(28px) saturate(160%);
+            box-shadow: 0 8px 40px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .08);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity .5s, visibility .5s;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        #sidebar.visible {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: all
+        }
+
+        .sb-title {
+            font-size: .65rem;
+            font-weight: 600;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, .3);
+            padding-bottom: .5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, .07);
+        }
+
+        /* Pill toggle group */
+        .pill-group {
+            display: flex;
+            gap: .3rem;
+            background: rgba(255, 255, 255, .06);
+            border-radius: 10px;
+            padding: .25rem
+        }
+
+        .pill {
+            flex: 1;
+            text-align: center;
+            padding: .4rem .3rem;
+            border-radius: 7px;
+            font-size: .72rem;
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            color: rgba(255, 255, 255, .45);
+            transition: all .2s;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .pill.active {
+            background: rgba(255, 255, 255, .14);
+            color: #fff;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, .4)
+        }
+
+        /* Slider row */
+        .sl-row {
+            display: flex;
+            flex-direction: column;
+            gap: .35rem
+        }
+
+        .sl-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: .75rem;
+            color: rgba(255, 255, 255, .5);
+            font-weight: 400
+        }
+
+        .sl-label span:last-child {
+            color: rgba(255, 255, 255, .8);
+            font-weight: 500;
+            font-size: .72rem;
+            min-width: 2.4rem;
+            text-align: right
+        }
+
+        /* ── Apple-style range slider ── */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 20px;
+            /* tall enough to contain the thumb */
+            background: transparent;
+            outline: none;
+            cursor: pointer;
+        }
+
+        /* Track */
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 3px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, .18);
+        }
+
+        /* Thumb — centered on track: margin-top = (trackH - thumbH)/2 = (3-20)/2 = -8.5px */
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 1px 5px rgba(0, 0, 0, .45), 0 0 0 1.5px rgba(255, 255, 255, .25);
+            cursor: pointer;
+            margin-top: -8.5px;
+            transition: transform .12s ease, box-shadow .12s ease;
+        }
+
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, .5), 0 0 0 3px rgba(255, 255, 255, .15);
+        }
+
+        input[type=range]:active::-webkit-slider-thumb {
+            transform: scale(.95);
+        }
+
+        /* Firefox */
+        input[type=range]::-moz-range-track {
+            height: 3px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, .18);
+        }
+
+        input[type=range]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: none;
+            background: #ffffff;
+            cursor: pointer;
+            box-shadow: 0 1px 5px rgba(0, 0, 0, .45);
+        }
+
+        /* ── Preview ── */
+        #preview-img {
+            position: fixed;
+            top: 1.5rem;
+            left: 1.5rem;
+            width: 72px;
+            height: 72px;
+            object-fit: cover;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, .1);
+            z-index: 20;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity .5s, visibility .5s;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, .4);
+        }
+
+        #preview-img.visible {
+            opacity: 1;
+            visibility: visible
+        }
+
+        /* ── Loader ── */
+        #loader {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 30;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity .3s, visibility .3s;
+        }
+
+        #loader.visible {
+            opacity: 1;
+            visibility: visible
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 1.5px solid rgba(255, 255, 255, .1);
+            border-top-color: rgba(255, 255, 255, .7);
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg)
+            }
+        }
+
+        #loader p {
+            color: rgba(255, 255, 255, .5);
+            font-size: .8rem;
+            font-weight: 400;
+            letter-spacing: .05em
+        }
+
+        /* ── Hint ── */
+        #hint {
+            position: fixed;
+            bottom: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: .68rem;
+            color: rgba(255, 255, 255, .2);
+            letter-spacing: .06em;
+            z-index: 10;
+            font-weight: 300;
+        }
+
+        /* ── Sidebar scrollbar ── */
+        #sidebar {
+            overflow-y: auto;
+            max-height: calc(100vh - 4rem)
+        }
+
+        #sidebar::-webkit-scrollbar {
+            width: 4px
+        }
+
+        #sidebar::-webkit-scrollbar-track {
+            background: transparent
+        }
+
+        #sidebar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, .15);
+            border-radius: 4px
+        }
+
+        #sidebar::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, .3)
+        }
+
+        /* ── Number input beside slider ── */
+        .sl-input-row {
+            display: flex;
+            align-items: center;
+            gap: .5rem
+        }
+
+        .sl-input-row input[type=range] {
+            flex: 1
+        }
+
+        .num-input {
+            width: 46px;
+            padding: .25rem .3rem;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, .08);
+            border: 1px solid rgba(255, 255, 255, .12);
+            color: #fff;
+            font-size: .72rem;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            text-align: center;
+            outline: none;
+            -moz-appearance: textfield;
+        }
+
+        .num-input::-webkit-inner-spin-button,
+        .num-input::-webkit-outer-spin-button {
+            -webkit-appearance: none
+        }
+
+        .num-input:focus {
+            border-color: rgba(255, 255, 255, .4);
+            background: rgba(255, 255, 255, .12)
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="canvas-container"></div>
+    <canvas id="hidden-canvas"></canvas>
+    <img id="preview-img" alt="Face preview">
+
+    <!-- Upload Panel -->
+    <div id="upload-panel">
+        <h1>Particle Face</h1>
+        <p>Upload a portrait — watch it reconstruct in 3D particles</p>
+        <button class="btn btn-primary" id="upload-btn">Upload Image</button>
+    </div>
+
+    <!-- Loader -->
+    <div id="loader">
+        <div class="spinner"></div>
+        <p id="loader-text">Loading…</p>
+    </div>
+
+    <!-- Bottom bar -->
+    <div id="bottom-bar">
+        <button class="btn btn-ghost" id="new-btn">New Image</button>
+        <button class="btn btn-ghost" id="download-btn">Save PNG</button>
+        <button class="btn btn-rec" id="rec-btn"><span id="rec-dot"></span>&nbsp;Record</button>
+    </div>
+
+    <!-- Right Sidebar -->
+    <div id="sidebar">
+        <div class="sb-title">View Mode</div>
+        <div class="pill-group">
+            <button class="pill active" data-mode="particle">Particle</button>
+            <button class="pill" data-mode="wireframe">Wireframe</button>
+        </div>
+        <div class="sb-title">Color Filter</div>
+        <div class="pill-group">
+            <button class="pill active" data-filter="normal">Raw</button>
+            <button class="pill" data-filter="warm">Warm</button>
+            <button class="pill" data-filter="cool">Cool</button>
+            <button class="pill" data-filter="neon">Neon</button>
+        </div>
+        <div class="sb-title">Adjustments</div>
+        <div class="sl-row">
+            <div class="sl-label"><span>Density</span></div>
+            <div class="sl-input-row"><input type="range" id="s-density" min="10" max="100" value="90"><input
+                    type="number" id="n-density" class="num-input" min="10" max="100" value="90"></div>
+        </div>
+        <div class="sl-row">
+            <div class="sl-label"><span>Brightness</span></div>
+            <div class="sl-input-row"><input type="range" id="s-bright" min="-100" max="100" value="0"><input
+                    type="number" id="n-bright" class="num-input" min="-100" max="100" value="0"></div>
+        </div>
+        <div class="sl-row">
+            <div class="sl-label"><span>Contrast</span></div>
+            <div class="sl-input-row"><input type="range" id="s-contrast" min="-100" max="100" value="0"><input
+                    type="number" id="n-contrast" class="num-input" min="-100" max="100" value="0"></div>
+        </div>
+        <div class="sl-row">
+            <div class="sl-label"><span>Highlight</span></div>
+            <div class="sl-input-row"><input type="range" id="s-highlight" min="0" max="100" value="0"><input
+                    type="number" id="n-highlight" class="num-input" min="0" max="100" value="0"></div>
+        </div>
+        <div class="sl-row">
+            <div class="sl-label"><span>Particle Light</span></div>
+            <div class="sl-input-row"><input type="range" id="s-plight" min="10" max="200" value="100"><input
+                    type="number" id="n-plight" class="num-input" min="10" max="200" value="100"></div>
+        </div>
+        <div class="sl-row">
+            <div class="sl-label"><span>Particle Size</span></div>
+            <div class="sl-input-row"><input type="range" id="s-psize" min="20" max="300" value="100"><input
+                    type="number" id="n-psize" class="num-input" min="20" max="300" value="100"></div>
+        </div>
+        <div class="sl-row">
+            <div class="sl-label"><span>Bloom</span></div>
+            <div class="sl-input-row"><input type="range" id="s-bloom" min="0" max="300" value="90"><input type="number"
+                    id="n-bloom" class="num-input" min="0" max="300" value="90"></div>
+        </div>
+        <div class="sl-row">
+            <div class="sl-label"><span>Hover Radius</span></div>
+            <div class="sl-input-row"><input type="range" id="s-hrad" min="2" max="60" value="18"><input type="number"
+                    id="n-hrad" class="num-input" min="2" max="60" value="18"></div>
+        </div>
+    </div>
+
+    <div id="hint">Made by ANKIT</div>
+    <input type="file" id="file-input" accept=".jpg,.jpeg,.png,image/*" style="display:none">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
+    <script>
+        // ═══════════════════════════════════════════════
+        //  SCENE SETUP
+        // ═══════════════════════════════════════════════
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2000);
+        camera.position.z = 300;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        renderer.setSize(innerWidth, innerHeight);
+        renderer.setClearColor(0x030308);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // Bloom
+        const composer = new THREE.EffectComposer(renderer);
+        composer.addPass(new THREE.RenderPass(scene, camera));
+        const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.9, 0.5, 0.1);
+        composer.addPass(bloom);
+
+        // Star field background
+        (() => {
+            const geo = new THREE.BufferGeometry();
+            const p = new Float32Array(4000 * 3);
+            for (let i = 0; i < p.length; i++) p[i] = (Math.random() - .5) * 1400;
+            geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+            scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x223355, size: .5, transparent: true, opacity: .6 })));
+        })();
+
+        // Particle group — stays in scene always
+        const pGroup = new THREE.Group();
+        scene.add(pGroup);
+
+        // ═══════════════════════════════════════════════
+        //  INTERACTION (rotate / zoom)
+        // ═══════════════════════════════════════════════
+        let drag = false, px = 0, py = 0;
+        let rotX = 0, rotY = 0, tRotX = 0, tRotY = 0, zoomT = 300;
+
+        // Mouse NDC — used for hover repulsion
+        const mouseNDC = new THREE.Vector2(9999, 9999); // far offscreen initially
+        const _rayOrigin = new THREE.Vector3();
+        const _rayDir = new THREE.Vector3();
+        const _mouseWorld = new THREE.Vector3();
+
+        renderer.domElement.addEventListener('mousedown', e => { drag = true; px = e.clientX; py = e.clientY });
+        window.addEventListener('mouseup', () => drag = false);
+        window.addEventListener('mousemove', e => {
+            // Update NDC for hover repulsion
+            mouseNDC.x = (e.clientX / innerWidth) * 2 - 1;
+            mouseNDC.y = -(e.clientY / innerHeight) * 2 + 1;
+            if (!drag) return;
+            tRotY += (e.clientX - px) * .008; tRotX += (e.clientY - py) * .008;
+            px = e.clientX; py = e.clientY;
+        });
+        window.addEventListener('mouseleave', () => { mouseNDC.set(9999, 9999); });
+        window.addEventListener('wheel', e => { zoomT = Math.max(80, Math.min(700, zoomT + e.deltaY * .35)); });
+        renderer.domElement.addEventListener('touchstart', e => { drag = true; px = e.touches[0].clientX; py = e.touches[0].clientY }, { passive: true });
+        window.addEventListener('touchend', () => drag = false);
+        window.addEventListener('touchmove', e => {
+            if (!drag) return;
+            tRotY += (e.touches[0].clientX - px) * .008; tRotX += (e.touches[0].clientY - py) * .008;
+            px = e.touches[0].clientX; py = e.touches[0].clientY;
+        }, { passive: true });
+
+        // ═══════════════════════════════════════════════
+        //  STATE
+        // ═══════════════════════════════════════════════
+        let pSys = null, wireSys = null;
+        let basePtSize = 1.4;
+        let pixelData = null, imgW = 0, imgH = 0;
+        let targetPos = null, startPos = null, currentPos = null;
+        let assembling = false, aProgress = 0;
+        let mode = 'particle', filter = 'normal', density = 90;
+        let time = 0;
+        let HOVER_RADIUS = 18;   // world-units — how wide the repulsion sphere is
+        const HOVER_STRENGTH = 28;   // how far particles get pushed
+        const LERP_RETURN = 0.06; // spring back speed (lower = slower)
+
+        // ═══════════════════════════════════════════════
+        //  FILE INPUT — triggered programmatically
+        // ═══════════════════════════════════════════════
+        const fileInput = document.getElementById('file-input');
+
+        document.getElementById('upload-btn').addEventListener('click', () => fileInput.click());
+        document.getElementById('new-btn').addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', e => {
+            const file = e.target.files[0];
+            if (!file) return;
+            fileInput.value = ''; // allow re-selecting same file
+            const reader = new FileReader();
+            reader.onload = ev => processImage(ev.target.result);
+            reader.readAsDataURL(file);
+        });
+
+        // ═══════════════════════════════════════════════
+        //  IMAGE PROCESSING
+        // ═══════════════════════════════════════════════
+        function processImage(src) {
+            showLoader('Loading image…');
+
+            const img = new Image();
+            img.onload = () => {
+                // Thumbnail preview
+                const prev = document.getElementById('preview-img');
+                prev.src = src;
+                prev.classList.add('visible');
+
+                // Draw onto hidden canvas — higher res for more particles
+                const maxDim = 520;
+                const s = Math.min(maxDim / img.width, maxDim / img.height, 1);
+                imgW = Math.floor(img.width * s);
+                imgH = Math.floor(img.height * s);
+                const hc = document.getElementById('hidden-canvas');
+                hc.width = imgW; hc.height = imgH;
+                const ctx = hc.getContext('2d');
+                ctx.drawImage(img, 0, 0, imgW, imgH);
+                pixelData = ctx.getImageData(0, 0, imgW, imgH);
+
+                loaderText('Building particles…');
+                setTimeout(buildParticles, 60);
+            };
+            img.onerror = () => { hideLoader(); alert('Could not load image. Try another file.'); };
+            img.src = src;
+        }
+
+        // ═══════════════════════════════════════════════
+        //  PARTICLE GENERATION
+        // ═══════════════════════════════════════════════
+        function buildParticles() {
+            // Clear previous systems
+            pGroup.clear();
+            pSys = null; wireSys = null;
+
+            const data = pixelData.data;
+            const step = Math.max(1, Math.round(9 - density / 14)); // density=90 → step≈3; =100 → step≈2
+            const aspect = imgW / imgH;
+            const scaleX = 150 * aspect, scaleY = 150;
+
+            const posBuf = [], colBuf = [], targBuf = [];
+
+            for (let y = 0; y < imgH; y += step) {
+                for (let x = 0; x < imgW; x += step) {
+                    const idx = (y * imgW + x) * 4;
+                    const r = data[idx] / 255, g = data[idx + 1] / 255, b = data[idx + 2] / 255, a = data[idx + 3] / 255;
+                    if (a < 0.15) continue;
+
+                    // Map pixel to 3D position
+                    const tx = (x / imgW - .5) * scaleX;
+                    const ty = -(y / imgH - .5) * scaleY;
+                    const bright = 0.299 * r + 0.587 * g + 0.114 * b;
+                    const tz = (bright - .5) * 35; // depth from brightness
+
+                    // Color filter
+                    let fr = r, fg = g, fb = b;
+                    if (filter === 'warm') { fr = Math.min(1, r * 1.35); fg = Math.min(1, g * 1.05); fb = b * .65 }
+                    else if (filter === 'cool') { fr = r * .65; fg = Math.min(1, g * 1.05); fb = Math.min(1, b * 1.35) }
+                    else if (filter === 'neon') {
+                        fr = Math.min(1, Math.abs(Math.sin(r * Math.PI * 2)) * 1.8);
+                        fg = Math.min(1, Math.abs(Math.sin(g * Math.PI * 2 + 1)) * 1.8);
+                        fb = Math.min(1, Math.abs(Math.sin(b * Math.PI * 2 + 2)) * 1.8);
+                    }
+
+                    targBuf.push(tx, ty, tz);
+                    colBuf.push(fr, fg, fb);
+                    posBuf.push((Math.random() - .5) * 700, (Math.random() - .5) * 700, (Math.random() - .5) * 700);
+                }
+            }
+
+            if (posBuf.length === 0) { hideLoader(); alert('No pixels found — try a clearer image.'); return; }
+
+            const posArr = new Float32Array(posBuf);
+            const colArr = new Float32Array(colBuf);
+            const targArr = new Float32Array(targBuf);
+
+            // Store original colors for brightness/contrast/highlight adjustments
+            origColors = colArr.slice();
+
+            // currentPos starts scattered, will be updated each frame
+            currentPos = posArr.slice();
+
+            // Main particle system — geometry position driven by currentPos
+            const geo = new THREE.BufferGeometry();
+            const posBufAttr = new THREE.BufferAttribute(currentPos, 3);
+            posBufAttr.setUsage(THREE.DynamicDrawUsage);
+            geo.setAttribute('position', posBufAttr);
+            geo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+            const ptSize = step < 2 ? 1.1 : step < 4 ? 1.4 : 1.9;
+            basePtSize = ptSize;
+            pSys = new THREE.Points(geo, new THREE.PointsMaterial({
+                size: ptSize, vertexColors: true, transparent: true, opacity: .93, sizeAttenuation: true
+            }));
+            pGroup.add(pSys);
+
+            // Wireframe system (dimmer)
+            const geo2 = new THREE.BufferGeometry();
+            geo2.setAttribute('position', new THREE.BufferAttribute(targArr.slice(), 3));
+            geo2.setAttribute('color', new THREE.BufferAttribute(colArr.slice(), 3));
+            wireSys = new THREE.Points(geo2, new THREE.PointsMaterial({
+                size: .8, vertexColors: true, transparent: true, opacity: .55, sizeAttenuation: true
+            }));
+            wireSys.visible = false;
+            pGroup.add(wireSys);
+
+            targetPos = targArr;
+            startPos = posArr.slice(); // keep original scatter for assemble animation
+            aProgress = 0;
+            assembling = true;
+
+            applyMode();
+
+            // Show/hide UI
+            document.getElementById('upload-panel').classList.add('hidden');
+            document.getElementById('bottom-bar').classList.add('visible');
+            document.getElementById('sidebar').classList.add('visible');
+            hideLoader();
+        }
+
+        // ═══════════════════════════════════════════════
+        //  ADJUSTMENT STATE
+        // ═══════════════════════════════════════════════
+        let origColors = null; // raw filtered colors before brightness/contrast/highlight
+        let adjBright = 0, adjContrast = 0, adjHighlight = 0, adjPlight = 100, adjPsize = 100, adjHrad = 18;
+
+        function sl(id, valId, suffix, cb) {
+            const slider = document.getElementById(id);
+            const numId = 'n-' + id.slice(2); // e.g. s-density → n-density
+            const numEl = document.getElementById(numId);
+
+            function apply(v) {
+                const clamped = Math.max(+slider.min, Math.min(+slider.max, v));
+                slider.value = clamped;
+                if (numEl) numEl.value = clamped;
+                cb(clamped);
+            }
+
+            slider.addEventListener('input', () => apply(+slider.value));
+
+            if (numEl) {
+                numEl.addEventListener('change', () => apply(+numEl.value));
+                numEl.addEventListener('keydown', e => { if (e.key === 'Enter') apply(+numEl.value); });
+            }
+        }
+
+        // ═══════════════════════════════════════════════
+        //  MODE & FILTER CONTROLS
+        // ═══════════════════════════════════════════════
+        document.querySelectorAll('[data-mode]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('[data-mode]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                mode = btn.dataset.mode;
+                applyMode();
+            });
+        });
+        document.querySelectorAll('[data-filter]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('[data-filter]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                filter = btn.dataset.filter;
+                if (pixelData) buildParticles();
+            });
+        });
+
+        // Density
+        sl('s-density', 'v-density', '%', v => { density = v; if (pixelData) buildParticles(); });
+
+        // Brightness / Contrast / Highlight — recompute colors only
+        sl('s-bright', 'v-bright', '', v => { adjBright = v; applyColorAdjust(); });
+        sl('s-contrast', 'v-contrast', '', v => { adjContrast = v; applyColorAdjust(); });
+        sl('s-highlight', 'v-highlight', '', v => { adjHighlight = v; applyColorAdjust(); });
+
+        // Particle light (opacity)
+        sl('s-plight', 'v-plight', '%', v => {
+            adjPlight = v;
+            if (pSys) pSys.material.opacity = Math.min(1, v / 100);
+            if (wireSys) wireSys.material.opacity = Math.min(1, v / 100 * 0.6);
+        });
+
+        // Particle size
+        sl('s-psize', 'v-psize', '%', v => {
+            adjPsize = v;
+            if (pSys) { pSys.material.size = basePtSize * (v / 100); }
+        });
+
+        // Bloom
+        sl('s-bloom', 'v-bloom', '', v => { bloom.strength = v / 100; });
+
+        // Hover radius
+        sl('s-hrad', 'v-hrad', '', v => { HOVER_RADIUS = v; });
+
+        function applyColorAdjust() {
+            if (!pSys || !origColors) return;
+            const col = pSys.geometry.attributes.color.array;
+            const n = col.length / 3;
+            const br = adjBright / 100;
+            const ct = 1 + adjContrast / 100;
+            const hl = adjHighlight / 100;
+            for (let i = 0; i < n; i++) {
+                let r = origColors[i * 3], g = origColors[i * 3 + 1], b = origColors[i * 3 + 2];
+                // contrast
+                r = (r - 0.5) * ct + 0.5; g = (g - 0.5) * ct + 0.5; b = (b - 0.5) * ct + 0.5;
+                // brightness
+                r += br; g += br; b += br;
+                // highlight: boost bright pixels
+                const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                if (lum > 0.6) { const h = hl * (lum - 0.6) / 0.4; r += h; g += h; b += h; }
+                col[i * 3] = Math.max(0, Math.min(1, r));
+                col[i * 3 + 1] = Math.max(0, Math.min(1, g));
+                col[i * 3 + 2] = Math.max(0, Math.min(1, b));
+            }
+            pSys.geometry.attributes.color.needsUpdate = true;
+        }
+
+        function applyMode() {
+            if (!pSys) return;
+            pSys.visible = mode === 'particle';
+            if (wireSys) wireSys.visible = mode === 'wireframe';
+        }
+
+        // ═══════════════════════════════════════════════
+        //  RECORDING (WebM via MediaRecorder)
+        // ═══════════════════════════════════════════════
+        let mediaRec = null, recChunks = [], isRec = false;
+        const recBtn = document.getElementById('rec-btn');
+
+        function getSupportedMime() {
+            const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+            for (const t of types) { if (MediaRecorder.isTypeSupported(t)) return t; }
+            return '';
+        }
+
+        recBtn.addEventListener('click', () => {
+            if (!isRec) {
+                if (!renderer.domElement.captureStream) { alert('Screen recording not supported in this browser.'); return; }
+                const mime = getSupportedMime();
+                const stream = renderer.domElement.captureStream(30);
+                recChunks = [];
+                try {
+                    mediaRec = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+                } catch (e) {
+                    mediaRec = new MediaRecorder(stream);
+                }
+                mediaRec.ondataavailable = e => { if (e.data.size > 0) recChunks.push(e.data); };
+                mediaRec.onstop = () => {
+                    const blob = new Blob(recChunks, { type: recChunks[0]?.type || 'video/webm' });
+                    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = 'particle-face.' + ext;
+                    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                };
+                mediaRec.start(100); // collect data every 100ms
+                isRec = true;
+                recBtn.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:#fff;display:inline-block;margin-right:4px"></span>Stop Recording';
+                recBtn.className = 'btn btn-danger';
+            } else {
+                mediaRec.stop();
+                isRec = false;
+                recBtn.innerHTML = '<span id="rec-dot" style="width:8px;height:8px;border-radius:50%;background:#ff3c3c;display:inline-block;animation:pulse 1s ease infinite;margin-right:4px"></span>Record';
+                recBtn.className = 'btn btn-rec';
+            }
+        });
+
+        ;
+
+        // ═══════════════════════════════════════════════
+        //  DOWNLOAD
+        // ═══════════════════════════════════════════════
+        document.getElementById('download-btn').addEventListener('click', () => {
+            const W = window.innerWidth, H = window.innerHeight;
+            const sc = Math.max(1, 2048 / Math.max(W, H));
+            renderer.setSize(Math.round(W * sc), Math.round(H * sc));
+            camera.aspect = W / H; camera.updateProjectionMatrix();
+            composer.setSize(Math.round(W * sc), Math.round(H * sc));
+            composer.render();
+            const a = document.createElement('a');
+            a.download = 'particle-face-2k.png';
+            a.href = renderer.domElement.toDataURL('image/png');
+            a.click();
+            renderer.setSize(W, H);
+            composer.setSize(W, H);
+            camera.aspect = W / H; camera.updateProjectionMatrix();
+        });
+
+        // ═══════════════════════════════════════════════
+        //  LOADER HELPERS
+        // ═══════════════════════════════════════════════
+        function showLoader(msg) { document.getElementById('loader').classList.add('visible'); loaderText(msg); }
+        function loaderText(t) { document.getElementById('loader-text').textContent = t; }
+        function hideLoader() { document.getElementById('loader').classList.remove('visible'); }
+
+        // ═══════════════════════════════════════════════
+        //  ANIMATION LOOP
+        // ═══════════════════════════════════════════════
+        const clock = new THREE.Clock();
+
+        function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+        // Temp vectors reused each frame
+        const _v3 = new THREE.Vector3();
+
+        function getMouseWorldInGroup() {
+            // Unproject mouse NDC to a world-space point at z=0 (view plane)
+            _v3.set(mouseNDC.x, mouseNDC.y, 0.5);
+            _v3.unproject(camera);
+            _rayDir.subVectors(_v3, camera.position).normalize();
+            const t = (0 - camera.position.z) / _rayDir.z;
+            _mouseWorld.copy(camera.position).addScaledVector(_rayDir, t);
+            // Transform into group local space (accounts for rotation)
+            return pGroup.worldToLocal(_mouseWorld.clone());
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05); // cap to avoid spiral on tab-switch
+            time += dt;
+
+            // Smooth rotation
+            rotX += (tRotX - rotX) * .06; rotY += (tRotY - rotY) * .06;
+            pGroup.rotation.x = rotX; pGroup.rotation.y = rotY;
+
+            // Smooth zoom
+            camera.position.z += (zoomT - camera.position.z) * .05;
+
+            if (pSys && currentPos && targetPos) {
+                const pos = currentPos;
+                const n = pos.length / 3;
+
+                // Get mouse local pos once per frame
+                const mLocal = getMouseWorldInGroup();
+                const mx = mLocal.x, my = mLocal.y;
+                const r2 = HOVER_RADIUS * HOVER_RADIUS;
+
+                if (assembling) {
+                    // ── Scatter → Assemble ──
+                    aProgress = Math.min(1, aProgress + dt * .5);
+                    const t = easeOutCubic(aProgress);
+                    for (let i = 0; i < pos.length; i++) {
+                        pos[i] = startPos[i] + (targetPos[i] - startPos[i]) * t;
+                    }
+                    if (aProgress >= 1) assembling = false;
+                } else {
+                    // ── Settled: breathing + hover repulsion ──
+                    for (let i = 0; i < n; i++) {
+                        const i3 = i * 3;
+                        // Breathing target (z-oscillation)
+                        const breathZ = targetPos[i3 + 2] + Math.sin(time * .65 + i * .011) * .55;
+
+                        // Hover repulsion: distance from cursor in XY of group local space
+                        const dx = pos[i3] - mx;
+                        const dy = pos[i3 + 1] - my;
+                        const d2 = dx * dx + dy * dy;
+
+                        if (d2 < r2 && d2 > 0.001) {
+                            // Push particle radially away
+                            const dist = Math.sqrt(d2);
+                            const falloff = 1 - dist / HOVER_RADIUS; // 1 at center → 0 at edge
+                            const force = falloff * falloff * HOVER_STRENGTH;
+                            const nx = dx / dist, ny = dy / dist;
+                            // Lerp toward pushed position
+                            const pushX = targetPos[i3] + nx * force;
+                            const pushY = targetPos[i3 + 1] + ny * force;
+                            const pushZ = breathZ + falloff * 8;
+                            pos[i3] += (pushX - pos[i3]) * .18;
+                            pos[i3 + 1] += (pushY - pos[i3 + 1]) * .18;
+                            pos[i3 + 2] += (pushZ - pos[i3 + 2]) * .18;
+                        } else {
+                            // Smoothly return to target (breathing)
+                            pos[i3] += (targetPos[i3] - pos[i3]) * LERP_RETURN;
+                            pos[i3 + 1] += (targetPos[i3 + 1] - pos[i3 + 1]) * LERP_RETURN;
+                            pos[i3 + 2] += (breathZ - pos[i3 + 2]) * LERP_RETURN;
+                        }
+                    }
+                }
+
+                pSys.geometry.attributes.position.needsUpdate = true;
+            }
+
+            composer.render();
+        }
+
+        // Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = innerWidth / innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(innerWidth, innerHeight);
+            composer.setSize(innerWidth, innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+
+</html>
